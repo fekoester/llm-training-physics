@@ -266,15 +266,15 @@ if os.path.exists('calib.json'):
         Z['sgd'] = compare(['sgdm09_base'], ['sgdm09_rw_a0.5'])
     R['zero_sum_calibrated'] = Z
     cols = {0.25: '#7fa79a', 0.5: '#c9a14a', 1.0: '#b4533c'}
-    fig, ax = plt.subplots(1, 3, figsize=(16, 4.5), gridspec_kw=dict(width_ratios=[1, 1.15, 1.15]))
+    fig, ax = plt.subplots(1, 3, figsize=(13.5, 4.4), gridspec_kw=dict(width_ratios=[1, 1.15, 1.15]))
     for o in Z['runs']:
-        ax[0].plot(o['naive_total'], o['delta_total'], 'o', ms=8, color=cols[o['alpha']], label=f"AdamW, α = {o['alpha']}")
+        ax[0].plot(o['naive_total'], o['delta_total'], 'o', ms=6, color=cols[o['alpha']], label=f"AdamW, α = {o['alpha']}", zorder=2)
     for o in Z.get('sgd', {}).get('runs', []):
-        ax[0].plot(o['naive_total'], o['delta_total'], 's', ms=8, mfc='none', mew=2, color=cols[o['alpha']], label=f"heavy-ball SGD, α = {o['alpha']}")
+        ax[0].plot(o['naive_total'], o['delta_total'], 's', ms=12, mfc='none', mew=1.6, color='#315d51', label=f"heavy-ball SGD, α = {o['alpha']}", zorder=3)
     xx = np.geomspace(5e-3, 0.5, 10); ax[0].plot(xx, xx, ':', color='#888', label='naive exposure law, β KL(p‖wp)')
     ax[0].set_xscale('log'); ax[0].set_yscale('log'); ax[0].set_xlabel('naive prediction β KL(p ‖ w p)  (nats)')
-    ax[0].set_ylabel('measured cost after recalibration (nats)'); ax[0].legend(frameon=False, fontsize=8.5)
-    ax[0].set_title('Every weighting costs natural loss', fontsize=11)
+    ax[0].set_ylabel('measured cost after recalibration (nats)'); ax[0].legend(frameon=False, fontsize=8.5, loc='upper left')
+    ax[0].set_title('Every weighting costs\nnatural-text loss', fontsize=10.5)
     for j, sel_a in ((1, (0.25, 0.5)), (2, (1.0,))):
         for o in Z['runs']:
             if o['alpha'] not in sel_a:
@@ -286,8 +286,8 @@ if os.path.exists('calib.json'):
                 ax[j].plot(pb, o['bucket_delta'], 's-', ms=5, mfc='none', color='#315d51', label='α = 0.5, heavy-ball SGD')
         ax[j].axhline(0, color='#888', lw=0.8); ax[j].set_xscale('log'); ax[j].set_xlabel('token frequency p')
         ax[j].set_ylabel('change in excess loss after recalibration (nats)'); ax[j].legend(frameon=False, fontsize=8)
-    ax[1].set_title('Mild weighting: rare types gain a little, frequent types pay', fontsize=10.5)
-    ax[2].set_title('w ∝ 1/p: no gain anywhere; the 2 most frequent types (w ≈ 0.01) collapse', fontsize=10)
+    ax[1].set_title('Mild weighting: rare types gain a little,\nfrequent types pay', fontsize=10.5)
+    ax[2].set_title('w ∝ 1/p: no gain for rare types;\nthe 2 most frequent (w ≈ 0.01) collapse', fontsize=10.5)
     fig.tight_layout(); fig.savefig('figs/zero_sum_calibrated.png', dpi=160); plt.close(fig)
 
 # ---------- 6. switching the weighting off: relaxation and the best switch point ----------
