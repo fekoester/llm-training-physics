@@ -1,0 +1,23 @@
+# seeds (noise level)
+--out runs/adamw_lr2e-3_s0 --steps 8000
+--out runs/adamw_lr2e-3_s1 --seed 1 --steps 8000
+--out runs/adamw_lr2e-3_s2 --seed 2 --steps 8000
+# universality: learning rate, beta2, width, depth
+--out runs/adamw_lr1e-3_s0 --lr 1e-3 --steps 8000
+--out runs/adamw_lr4e-3_s0 --lr 4e-3 --steps 8000
+--out runs/adamw_b2-0.99_s0 --beta2 0.99 --steps 8000
+--out runs/adamw_d64_s0 --d 64 --steps 8000
+--out runs/adamw_d192_s0 --d 192 --steps 8000
+--out runs/adamw_L4_s0 --layers 4 --steps 8000
+# optimizer metric: Muon learning-rate sweep and a second seed
+--out runs/muon_lr0.02_s0 --opt muon --steps 8000
+--out runs/muon_lr0.01_s0 --opt muon --muon-lr 0.01 --steps 8000
+--out runs/muon_lr0.04_s0 --opt muon --muon-lr 0.04 --steps 8000
+--out runs/muon_lr0.02_s1 --opt muon --seed 1 --steps 8000
+# overdamped limit of the heavy-ball action: fixed eta/(1-beta) = 0.5
+--out runs/sgdm_b0.0 --opt sgdm --lr 0.5 --momentum 0.0 --steps 2000
+--out runs/sgdm_b0.5 --opt sgdm --lr 0.25 --momentum 0.5 --steps 2000
+--out runs/sgdm_b0.8 --opt sgdm --lr 0.1 --momentum 0.8 --steps 2000
+--out runs/sgdm_b0.9 --opt sgdm --lr 0.05 --momentum 0.9 --steps 2000
+--out runs/sgdm_b0.95 --opt sgdm --lr 0.025 --momentum 0.95 --steps 2000
+--out runs/sgdm_b0.98 --opt sgdm --lr 0.01 --momentum 0.98 --steps 2000

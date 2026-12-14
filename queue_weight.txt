@@ -1,0 +1,11 @@
+# reweighting with bias-corrected evaluation (logits - log w)
+--out runs/rw_a0.25 --weight-alpha 0.25 --steps 8000
+--out runs/rw_a0.5 --weight-alpha 0.5 --steps 8000
+--out runs/rw_a1.0 --weight-alpha 1.0 --steps 8000
+# switch the weighting (alpha 0.5) off at step S of 8000
+--out runs/sw_a0.5_s1000 --weight-alpha 0.5 --switch-step 1000 --steps 8000
+--out runs/sw_a0.5_s2000 --weight-alpha 0.5 --switch-step 2000 --steps 8000
+--out runs/sw_a0.5_s4000 --weight-alpha 0.5 --switch-step 4000 --steps 8000
+--out runs/sw_a0.5_s6000 --weight-alpha 0.5 --switch-step 6000 --steps 8000
+--out runs/sw_a0.5_s7000 --weight-alpha 0.5 --switch-step 7000 --steps 8000
+--out runs/sw_a0.5_s7600 --weight-alpha 0.5 --switch-step 7600 --steps 8000

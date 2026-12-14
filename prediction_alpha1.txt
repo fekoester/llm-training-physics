@@ -1,0 +1,2 @@
+Var_p(w) alpha=1: 6.31 -> predicted uniform cost delta0 = 0.0092*Var = 0.058 nats
+2026-12-14T16:41:05Z
