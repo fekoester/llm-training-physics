@@ -10,6 +10,29 @@ is measured per token type with no estimation error from an unknown entropy.
 Everything runs on a CPU in a few hours. Every number below is produced by `python -m ltp.report`
 from the logs in `runs/`.
 
+![the two times: computing in depth, learning in training time](figs/two_times.png)
+
+*The picture being tested. Left: in depth, the forward pass and backpropagation are the two halves of one
+stationary action, with the activations $x$ and the costate $\lambda$ (the backpropagated error). Right: in
+training time the weights move like a damped particle; heavy-ball SGD is its exact discretisation, and plain
+gradient flow is the massless limit. The toy valley on the right is only an illustration; section 6 makes the
+same comparison on the real network.*
+
+## In one minute
+
+* **The loss on a token type is a function of how often that type has been seen.** Not of training time, not of
+  the learning rate: of its own exposure count, falling by 0.108 nats per e-fold.
+* **So reweighting the data cannot win.** If exposures are all that matter, Gibbs' inequality makes the natural
+  distribution optimal. Measured: every weighting costs natural-text loss.
+* **But a loss weight is mostly not "more exposures".** A network puts 90–95 % of a weighting into a cheap shift
+  of its output prior. The rest helps rare tokens about ten times less than the naive law predicts, while
+  starving frequent tokens costs in full. AdamW and plain SGD agree on this to 0.0001 nats.
+* **Hyperparameters set the speed, not the route.** Learning rate, $\beta_2$, width, depth and even the optimizer
+  (Muon) leave the per-type learning path unchanged within seed noise. Muon is simply faster along it, by about
+  1.5× in data late in training.
+* **Momentum is inertia, and there is a sweet spot.** At a fixed effective step, 5–10 steps of inertia track gradient
+  flow best.
+
 | Claim | Verdict | Measured here |
 |---|---|---|
 | Backprop is the costate equation of the depth action | ✅ exact | gradients agree to $8\times10^{-16}$ (2 layers) and $1.2\times10^{-15}$ (8 layers), float64 |
@@ -22,7 +45,23 @@ from the logs in `runs/`.
 | Momentum is inertia; small inertia is gradient flow | ✅ with a window | at fixed η/(1−β), inertia of 5–10 steps tracks gradient flow best; shorter is unstable (large raw steps), longer lags. Per token, momentum is 3–5× faster than plain SGD on the same path |
 | There is an optimal time to switch a weighting off | ❌ not here | the earlier the better; the prior relaxes in tens of steps, the representation cost over thousands |
 
+**Contents.** [Setup](#the-setup) · [1. One action](#1-one-action-for-computing-and-learning) ·
+[2. Exposure law](#2-the-exposure-law) · [3. Reweighting](#3-reweighting-the-data-gibbs-and-where-the-weight-goes) ·
+[4. One path](#4-one-path-per-type-travelled-at-different-speeds) · [5. Muon](#5-muon-against-adamw) ·
+[6. Momentum](#6-momentum-is-inertia) · [7. Switching a weighting off](#7-when-to-switch-a-token-weighting-off) ·
+[Limitations](#limitations) · [Reproduce](#reproduce)
+
+**Words used below.**
+*Excess loss*: cross-entropy minus the true conditional entropy, $H(p_{\text{true}},q)-H(p_{\text{true}})\ge 0$;
+zero means the model is perfect. *Type*: one of the 1024 vocabulary entries; its excess loss is averaged over the
+positions where it is the target. *Exposures* $c$: how many times a type has been a training target so far.
+*Bucket*: one of 8 groups of types with similar frequency (colours in every figure). *e-fold*: a factor $e$ in
+exposures. *Recalibration*: one fitted logit offset per bucket, applied to a frozen model to remove a shifted
+output prior. *Path*: per-bucket loss as a function of the global loss, which removes the speed of training.
+
 ## The setup
+
+![the synthetic language](figs/language.png)
 
 **A language with known probabilities** (`ltp/data.py`). $V = 1024$ token types with Zipf unigram
 frequencies $p_v \propto v^{-1}$. Each next token comes from a mixture whose probability is recorded:
@@ -55,7 +94,7 @@ backpropagation. On shell, $\partial\mathcal S/\partial\theta_l = -(\partial f_l
 `python -m ltp.adjoint 2` integrates the costate recursion by hand, one vector–Jacobian product per
 block, and compares with autograd: the largest relative difference over all weight gradients is
 $7.6\times10^{-16}$ (2 layers) and $1.2\times10^{-15}$ (8 layers), and the action on shell equals the loss.
-This part is a check, not a discovery: it is the adjoint method, and it fixes notation.
+This part is a check, not a discovery: it is the adjoint method (LeCun 1988; Chen et al. 2018), and it fixes notation.
 
 Training adds a second, slow time $t$ with a kinetic term for the weights only,
 
@@ -71,6 +110,8 @@ is the infinite separation of time scales between computing and learning.
 
 ## 2. The exposure law
 
+**Question.** Does a token type's loss depend on training time, or only on how often that type has been seen?
+
 ![per-type loss against training time and against exposures](figs/exposure.png)
 
 Bucket the 1024 types by frequency. Against training tokens (left) the buckets fall at very different
@@ -84,6 +125,8 @@ nats); over two decades of exposures the two cannot be told apart. The two most 
 capacity floor of 0.05–0.1 nats and are left out of the fit.
 
 ## 3. Reweighting the data: Gibbs, and where the weight goes
+
+**Question.** Rare types are learned late. Can up-weighting them in the loss buy a better model of natural text?
 
 If each type's loss depends only on its own exposures, then sampling (or weighting) the data with $q$
 instead of the natural $p$ gives exposures $c_i \propto q_i$ and a natural-distribution loss
@@ -139,6 +182,8 @@ the prior is the open question this section leaves.
 
 ## 4. One path per type, travelled at different speeds
 
+**Question.** Which knobs change *what* the network learns first, and which only change *how fast*?
+
 ![per-bucket loss against global loss](figs/universal.png)
 
 Plot each bucket's loss against the global loss instead of against time: the speed of training drops out
@@ -160,6 +205,8 @@ only speeding up travel along it, is not supported at this size.
 
 ## 5. Muon against AdamW
 
+**Question.** If Muon does not change the route, what does it buy?
+
 ![learning-rate sweeps and the data-equivalent gain](figs/muon.png)
 
 Each optimizer at its best setting from the sweeps (AdamW: $\beta_2 = 0.99$; Muon: lr 0.01; learning rates within
@@ -177,6 +224,9 @@ reach it within the run). Read with section 4: Muon does not take a different ro
 the same route faster, and its advantage grows the further down that route training gets.
 
 ## 6. Momentum is inertia
+
+**Question.** The action says momentum is mass and gradient flow is the massless limit. How much inertia keeps a
+discrete optimizer closest to the continuous flow?
 
 ![heavy-ball SGD against gradient flow](figs/momentum.png)
 
@@ -210,6 +260,8 @@ $\eta/(1-\beta)$ while the raw step stays inside the stability limit. Run for th
 $\beta = 0.9$, $\eta = 0.05$ ends at 0.157 nats, level with AdamW at its default setting (0.157).
 
 ## 7. When to switch a token weighting off
+
+**Question.** If a weighting is used early to speed up rare types, when should it be switched off?
 
 ![relaxation after the switch and the final loss against the switch point](figs/switch.png)
 
@@ -256,12 +308,40 @@ bash run_queue.sh queue_main.txt         # sweeps: seeds, lr, beta2, width, dept
 bash run_queue.sh queue_weight.txt       # reweighting and switch runs
 bash run_queue.sh queue_extra.txt        # extra seeds, gradient-flow reference
 python -m ltp.calibrate rw_a0.5 sgdm09_base ...   # per-bucket logit recalibration of the named runs -> calib.json
-python -m ltp.report                     # every figure and results.json
+python -m ltp.report                     # every result figure and results.json
+python -m ltp.explain                    # the two schematic figures (no runs needed)
 ```
 
 Each run writes `log.json` (committed here) and `model.pt` (not committed; `calibrate` needs it, so rerun a run to recalibrate it).
 Runs are restartable: finished runs are skipped and interrupted ones resume bit-exactly from a checkpoint.
 A full 8000-step run takes 10–15 minutes on two CPU threads.
+
+## Repository layout
+
+| path | what it is |
+|---|---|
+| `ltp/data.py` | the synthetic language: sampler with exact next-token log-probabilities |
+| `ltp/model.py` | the pre-LayerNorm GPT |
+| `ltp/optim.py` | Muon (Newton–Schulz orthogonalised momentum) |
+| `ltp/train.py` | training with per-type logging, loss weights, a weighting switch, checkpoints |
+| `ltp/adjoint.py` | the costate check of section 1 |
+| `ltp/calibrate.py` | per-bucket logit recalibration of a trained model |
+| `ltp/analysis.py`, `ltp/report.py` | buckets, exposures, fits; every result figure and `results.json` |
+| `ltp/explain.py` | the two schematic figures |
+| `queue_*.txt`, `run_queue.sh` | every run, one line each |
+| `runs/*/log.json` | the logs of every run (per-type excess loss and exposure counts at every evaluation) |
+| `calib.json`, `results.json` | recalibration results and every number quoted here |
+| `prediction_alpha1.txt` | the prediction written down before the α = 1 run finished |
+
+## References
+
+* Y. LeCun, *A theoretical framework for back-propagation*, Proceedings of the 1988 Connectionist Models Summer School.
+* R. T. Q. Chen, Y. Rubanova, J. Bettencourt, D. Duvenaud, *Neural ordinary differential equations*, NeurIPS 2018.
+* B. T. Polyak, *Some methods of speeding up the convergence of iteration methods*, USSR Comput. Math. Math. Phys. 4(5), 1–17 (1964).
+* A. K. Menon, S. Jayasumana, A. S. Rawat, H. Jain, A. Veit, S. Kumar, *Long-tail learning via logit adjustment*, ICLR 2021.
+* N. Kandpal, H. Deng, A. Roberts, E. Wallace, C. Raffel, *Large language models struggle to learn long-tail knowledge*, ICML 2023.
+* S. M. Xie et al., *DoReMi: Optimizing data mixtures speeds up language model pretraining*, NeurIPS 2023.
+* K. Jordan et al., *Muon: An optimizer for hidden layers in neural networks* (2024), https://kellerjordan.github.io/posts/muon/
 
 ## Citation
 
